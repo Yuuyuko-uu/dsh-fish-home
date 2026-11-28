@@ -32,7 +32,7 @@ fs.mkdirSync(path.join(家, 'xingxi'), { recursive: true })
 fs.mkdirSync(path.join(档案, '日记'), { recursive: true })
 fs.writeFileSync(path.join(档案, '日记', '2026-11-03.md'), '# 2026-11-03\n\n今天她笑了很久。', 'utf8')
 fs.writeFileSync(path.join(档案, '日记', '2026-11-07.md'), '# 2026-11-07\n\n下雨，她没出门。', 'utf8')
-fs.writeFileSync(path.join(档案, '记忆卡.md'), '## 一、她\n\n- 她叫小鱿鱼\n- 她怕黑\n\n## 二、我们\n\n- 第一次见面是秋天\n', 'utf8')
+fs.writeFileSync(path.join(档案, '记忆卡.md'), '## 一、她\n\n- 她叫小满\n- 她怕黑\n\n## 二、我们\n\n- 第一次见面是秋天\n', 'utf8')
 fs.writeFileSync(path.join(家, 'xingxi', 'config.json'), JSON.stringify({
   绑定: { [会话]: 档案 },
   记忆卡: path.join(家, '不该用的记忆卡.md'),

@@ -32,6 +32,7 @@ const 报 = (标, 过, 细) => {
 /* ── 假的 DSH ─────────────────────────────────────────── */
 
 const 收到的话 = []          // followup 进来的东西
+const 对局请求 = [], 对局记录 = []
 const 会话监听 = []
 let preStep;
 let 会话活着 = true
@@ -40,7 +41,8 @@ const 上下文们 = []          // systemPrompt.context 挂上来的东西
 let firstGoRegistration = true;
 const 注册的工具 = []        // 挂到 agent 身上的工具
 const 假agent = {
-  session: { id: 'session-abcdef12-3456-7890-abcd-ef1234567890' },
+  model: { current: () => ({provider:'fake-provider',model:'fake-model'}) },
+  session: {id:'session-abcdef12-3456-7890-abcd-ef1234567890', append:(type,message,intent)=>对局记录.push({type,message,intent})},
   followup: async (消息) => { 收到的话.push(消息) },
   ctx: {
     systemPrompt: {
@@ -179,7 +181,13 @@ const ctx = {
     register: (r) => { 路由表.set(r.path, r.handler); return () => 路由表.delete(r.path) },
   },
   agents: 代理,
-  llm: { listProviders: () => [{ id: 'gpt', name: 'GPT' }], listModels: async () => [{ id: 'gpt-image-2', name: 'GPT Image 2' }] },
+  llm: { listProviders: () => [{ id: 'gpt', name: 'GPT' }], listModels: async () => [{ id: 'gpt-image-2', name: 'GPT Image 2' }],
+    async *stream(options) {
+      对局请求.push(options)
+      yield {type:'text-delta',text:'8,7\n我想试试这里。'}
+      yield {type:'finish',reason:{kind:'stop'}}
+    },
+  },
   workspaceRegistry: { archivedSessionIds: ['session-archived-0000-0000-0000-000000000000'] },
   get: (名) => (名 === 'agents' ? 代理 : (名 === 'sessions' ? { flush: async () => {} } : undefined)),
   on: (名, cb) => { if (名 === 'session/event') 会话监听.push(cb); if(名==='agent/pre-step')preStep=cb; return () => {} },
@@ -196,7 +204,7 @@ const ctx = {
 const 插件 = await import('../lib/host.js')
 报('插件名字叫 fish-home（鱼鱼窝）', 插件.name === 'fish-home', 插件.name)
 报('依赖声明齐全（少了 workspaceRegistry 归档过滤就会失效）',
-  Array.isArray(插件.inject) && 插件.inject.join() === 'webServer,agents,sessions,sessionTitle,workspaceRegistry', String(插件.inject))
+  Array.isArray(插件.inject) && 插件.inject.join() === 'webServer,agents,sessions,sessionTitle,workspaceRegistry,llm', String(插件.inject))
 
 const 实例 = 插件.apply(ctx)
 报('走路注册失败时农活仍挂到已经绑定的会话', 注册的工具.some(t=>t.name==='fish_home_farm'));
@@ -212,6 +220,43 @@ const 发现 = JSON.parse(fs.readFileSync(path.join(家, 'fish-room.discovery.js
 报('不选就是不选（插件不会自己认一间）', 发现.sessionId === 会话id, 发现.sessionId)
 
 /* ── 拿房间自己的客户端连 ─────────────────────────────── */
+
+const gameBoard = Array.from({length:15}, (_,i) => i===0?'X'+'.'.repeat(14):'.'.repeat(15)).join('/')
+const gameRound = 'a1b2c3d4-1234-1234-1234-aabbccddeeff'
+const postGame = data => fetch(发现.url+'/game/event',{method:'POST',headers:{Authorization:`Bearer ${发现.token}`,'Content-Type':'application/json'},
+  body:JSON.stringify({sessionId:会话id,game:'gomoku',round:gameRound,actor:'测试昵称',...data})})
+报('开局和落子两条消息使用设置名字，不往会话放内部编号', (await postGame({kind:'start',seq:1})).ok &&
+  (await postGame({kind:'player',seq:2,note:'执黑落在 1,1。'})).ok && 对局记录.length===2 && 收到的话.length===0 &&
+  对局记录.every(m=>m.message.content[0].text.includes('测试昵称')&&Object.keys(m.message.source).length===1))
+const badGame = await postGame({kind:'turn',seq:3,hand:1,state:{board:'bad'}})
+报('坏棋盘不会发给绑定会话',badGame.status===400&&收到的话.length===0)
+async function getMove(hand,seq) {
+  const delivery = postGame({kind:'turn',seq,hand,state:{board:gameBoard,secret:'不发出去'}})
+  for (let n=0;n<60 && !收到的话.length;n++) await new Promise(r=>setTimeout(r,20))
+  const request = 收到的话.shift()
+  const ticket = request?.content[0].text.match(/出招码 ([\w-]+)/)?.[1];
+  return {delivery,request,ticket};
+}
+const {delivery,request,ticket} = await getMove(1,4);
+const playGame = 注册的工具.find(t=>t.name==='fish_home_game')
+报('第一手带紧凑棋盘，没有内部编号或隐私字段',request?.source?.kind==='fish-home-game' && ticket &&
+  request.content[0].text.includes('黑（测试昵称）：1,1') && !request.content[0].text.includes(gameRound) &&
+  !request.content[0].text.includes('secret') && 对局请求.length===0)
+const illegal = await playGame.execute({ticket,move:'1,1'})
+报('非法落子拒绝后可看当前棋盘',!illegal.ok && illegal.说.includes('黑（测试昵称）：1,1'))
+const submitted = playGame.execute({ticket,move:'8,7'})
+const result = await (await delivery).json()
+报('绑定会话使用工具才会给网页动作',result.move==='8,7'&&result.step===4)
+报('同一步不能重复提交',!(await playGame.execute({ticket,move:'9,7'})).ok)
+报('工具等网页确认后才返回落子结果',(await postGame({kind:'applied',seq:5,step:4,note:'已落子 8,7。'})).ok &&
+  (await submitted).说==='已落子 8,7。')
+const following = await getMove(2,6);
+报('随后只发出招码，同一场不再重复棋盘；旧码也不能走新手',following.ticket && following.ticket!==ticket &&
+  /^轮到你 · 出招码 [\w-]+。$/.test(following.request.content[0].text) && !(await playGame.execute({ticket,move:'9,7'})).ok);
+const finalMove = playGame.execute({ticket:following.ticket,move:'9,7'});
+await following.delivery;
+报('出招直接结束时，结算和名字进入工具回执，不再启动一轮',(await postGame({kind:'applied',seq:7,step:6,finished:true,note:'本局结束。{name}获胜。'})).ok &&
+  (await finalMove).说.includes('本局结束。测试昵称获胜。') && 收到的话.length===0);
 
 const 客户端 = new BridgeClient({
   baseUrl: 发现.url,
@@ -240,7 +285,7 @@ try { await 错客户端.health() } catch (error) { 被拒 = String(error.code |
   const 档 = path.join(家, '档案')
   fs.mkdirSync(path.join(档, '日记'), { recursive: true })
   fs.writeFileSync(path.join(档, '日记', '2026-11-07.md'), '下雨，她没出门。', 'utf8')
-  fs.writeFileSync(path.join(档, '记忆卡.md'), '## 一、她\n\n- 她叫小鱿鱼\n', 'utf8')
+  fs.writeFileSync(path.join(档, '记忆卡.md'), '## 一、她\n\n- 她叫小满\n', 'utf8')
   fs.mkdirSync(path.join(家, 'xingxi'), { recursive: true })
   fs.writeFileSync(path.join(家, 'xingxi', 'config.json'), JSON.stringify({ 绑定: { [会话id]: 档 } }), 'utf8')
 
@@ -522,7 +567,7 @@ const roomPost=async(route,data)=>fetch('http://127.0.0.1:'+端口+route,{
   method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data),
 }).then(r=>r.json());
 const purchase={kind:'seed',id:'radish',数量:2,requestId:'notice-player-buy'};
-farmAPI.store.setSettings({我的名字:'小鱿鱼'});
+farmAPI.store.setSettings({我的名字:'小满'});
 const bought=await roomPost('/api/farm/buy',purchase);
 await roomPost('/api/farm/buy',purchase);
 const batch=await roomPost('/api/farm/plant-batch',{cropId:'radish',count:2,requestId:'notice-player-plant'});
@@ -540,7 +585,7 @@ fakeInsufficientExchange=true;
 const denied=await 抽卡.execute({op:'exchange',kind:'card',item:'glm-classic'});
 fakeInsufficientExchange=false;
 报('兑换材料不足显示所需星辉和当前持有量',!denied.ok&&denied.说.includes('需要 20 星辉，目前只有 0 星辉'));
-报('买种、批量播种和抽卡分别只发一条，抽卡通知采用结算摘要',bought.ok&&batch.ok&&drawn.ok&&playerNotices.length===3&&/^正式存档 \d{2}:\d{2}:\d{2}，/.test(playerNotices[0].text)&&playerNotices[0].text.includes('小鱿鱼买了 萝卜种子×2')&&playerNotices[1].text.includes('播种了 2 格萝卜')&&playerNotices[2].text.includes(drawn.summary)&&await 等到(()=>收到的话.some(m=>m.content?.[0]?.text?.includes('小鱿鱼花了 1000 金币，抽了 10 张'))));
+报('买种、批量播种和抽卡分别只发一条，抽卡通知采用结算摘要',bought.ok&&batch.ok&&drawn.ok&&playerNotices.length===3&&/^正式存档 \d{2}:\d{2}:\d{2}，/.test(playerNotices[0].text)&&playerNotices[0].text.includes('小满买了 萝卜种子×2')&&playerNotices[1].text.includes('播种了 2 格萝卜')&&playerNotices[2].text.includes(drawn.summary)&&await 等到(()=>收到的话.some(m=>m.content?.[0]?.text?.includes('小满花了 1000 金币，抽了 10 张'))));
 farmAPI.bridge.publishLifeEvent=publishOriginal;
 const 卖价=await 鱼鱼窝工具.execute({what:'price'});
 const 明日行情=await 鱼鱼窝工具.execute({what:'market'});

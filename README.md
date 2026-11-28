@@ -129,6 +129,8 @@ dsh plugin --profile <你的 profile> add dsh-fish-home
 
 Windows 就是 `C:\Users\<你>\.dsh\fish-home-room\`，打开里面要能直接看到 `app-server.js`（别再套一层文件夹）。
 
+**0.1.6 的小游戏联动需要同时更新 DSH 插件和房间包。** 插件从 0.1.4 可直接更新至 0.1.6。 从 Releases 的 Assets 下载 `fish-home-room-0.1.6.zip`。解压后，同一层应有 `app-server.js`、`package.json` 和 `dist`。
+
 已有鱼鱼窝要更新时，先用房间右上角的退出按钮关闭后台，再双击**旧房间目录**里的 `update-fish-home.cmd`，按提示输入新版 ZIP 的路径。从 0.1.0 升级时，旧目录没有更新脚本：先把新版 ZIP 解压到临时文件夹，只将其中的 `update-fish-home.cmd` 和 `update-fish-home.ps1` 复制到旧房间目录，再运行。脚本会将旧版运行文件保留在旁边的 `fish-home-room-backups`，原地替换程序资源；`%USERPROFILE%\.dsh\fish-home-data`、旧目录里的 `data` 和自定义配置都保持原样。文件替换失败会尝试恢复旧版。成功后从 DSH 重新打开鱼鱼窝即可。
 
 想放别处，设环境变量 `FISH_ROOM_DIR` 指向那个目录。
@@ -136,6 +138,10 @@ Windows 就是 `C:\Users\<你>\.dsh\fish-home-room\`，打开里面要能直接�
 **③ 重启一次 DSH**
 
 重启完绑定会话，再从侧栏打开。电脑上需要 Node.js 22.13 或更新版本。房间默认在本机 `5178` 端口，首次启动时在 `~/.dsh/fish-home-data` 建立空存档，插件更新时会继续用这份。
+
+macOS 上，DSH 会用系统默认浏览器打开房间，并在 PATH 和常见的 Homebrew 路径查找 Node。关闭网页后，房间后台仍会推进生活和农场，有活动网页时约每 10 秒更新一次，无网页时约每 30 秒更新一次。
+
+排查后台开销时，可关闭 DSH 启动的房间后台，然后在所在目录手动运行 `FISH_ROOM_TICK_LOG=1 npm start`（macOS 或 Linux）。Windows PowerShell 先运行 `$env:FISH_ROOM_TICK_LOG='1'`，再运行 `npm start`。每轮会输出推进生活和整轮执行的耗时。要沿用 DSH 存档，启动时传 `-- --data-dir` 和原存档目录。
 
 内置房间使用原版蓝色大肥鱼模型和配套动作。
 

@@ -41,8 +41,7 @@ const 上下文们 = []          // systemPrompt.context 挂上来的东西
 let firstGoRegistration = true;
 const 注册的工具 = []        // 挂到 agent 身上的工具
 const 假agent = {
-  model: { current: () => ({provider:'fake-provider',model:'fake-model'}) },
-  session: {id:'session-abcdef12-3456-7890-abcd-ef1234567890', append:(type,message,intent)=>对局记录.push({type,message,intent})},
+  session: {requestHeader:()=>({config:{provider:'fake-provider',model:'fake-model'}}),id:'session-abcdef12-3456-7890-abcd-ef1234567890', append:(type,message,intent)=>对局记录.push({type,message,intent})},
   followup: async (消息) => { 收到的话.push(消息) },
   ctx: {
     systemPrompt: {

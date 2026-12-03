@@ -129,7 +129,7 @@ dsh plugin --profile <你的 profile> add dsh-fish-home
 
 Windows 就是 `C:\Users\<你>\.dsh\fish-home-room\`，打开里面要能直接看到 `app-server.js`（别再套一层文件夹）。
 
-**0.1.6 的小游戏联动需要同时更新 DSH 插件和房间包。** 插件从 0.1.4 可直接更新至 0.1.6。 从 Releases 的 Assets 下载 `fish-home-room-0.1.6.zip`。解压后，同一层应有 `app-server.js`、`package.json` 和 `dist`。
+**中国象棋亲自玩和礼物工具需要同时更新到 0.1.7。** 从 Releases 的 Assets 下载 `fish-home-room-0.1.7.zip`。解压后，同一层应有 `app-server.js`、`package.json` 和 `dist`。
 
 已有鱼鱼窝要更新时，先用房间右上角的退出按钮关闭后台，再双击**旧房间目录**里的 `update-fish-home.cmd`，按提示输入新版 ZIP 的路径。从 0.1.0 升级时，旧目录没有更新脚本：先把新版 ZIP 解压到临时文件夹，只将其中的 `update-fish-home.cmd` 和 `update-fish-home.ps1` 复制到旧房间目录，再运行。脚本会将旧版运行文件保留在旁边的 `fish-home-room-backups`，原地替换程序资源；`%USERPROFILE%\.dsh\fish-home-data`、旧目录里的 `data` 和自定义配置都保持原样。文件替换失败会尝试恢复旧版。成功后从 DSH 重新打开鱼鱼窝即可。
 
@@ -148,6 +148,8 @@ macOS 上，DSH 会用系统默认浏览器打开房间，并在 PATH 和常见�
 回忆簿可在 DSH 设置里的「上下文与回忆」填写纯文本记忆路径、日记路径和相伴起始日；逐轮 runtime-context 默认关闭。`fish_home status` 可一次读到所在位置、活动、身体感受和心情；重要天气变化、成熟与生活里程碑、消费和场景事件仍分别控制是否通知绑定会话。模型制作：水原镜，MMD 转换与绑定：耶栗Yaki。模型的署名和原始使用规约随房间本体一起下发（房间目录 `dist/models/dayu-mmd/` 里的 `使用规约.txt` 和 `MODEL-CREDITS.md`），请一并保留。
 
 卡包大部分立绘来源于 B站 UP 主 **ZipZipPipe**，版权归原作者，随游戏一起分发、未作修改。
+
+商店的「礼物」页可以赠送背包里已有的花、菜、成鱼和巨型收成，也可以用金币送出纪念礼物。`fish_home_gift` 的 `list` 默认只显示待收礼物，可用 `scope: "shop"` 查看价格，或用 `scope: "bag"` 查看可赠送的库存。用 `{"op":"receive","latest":true}` 直接收下最新礼物，也可以用礼物编号指定要收的那一份。从商城直接购买并送出用 `{"op":"buy","item":"珠光夜灯","maxCoins":160000,"message":"今晚给你留盏灯。"}`。右上角的礼盒可查看待收、已收和送出的礼物、送出时间与留言。确认收到后可在「回忆簿 → 房间手记」查看。书桌便笺也存在房间手记里。
 
 ## 配置
 

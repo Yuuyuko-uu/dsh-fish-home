@@ -75,6 +75,8 @@ const 代理 = {
 
 // 真的 http 服务，交给插件注册路由
 const 路由表 = new Map()
+// ⭐ 2026-12-13（issue #5）：注册时的**原样 route 对象**也留一份 —— 要断言它的 auth 声明。
+const 注册原样 = new Map()
 const demoPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jkCgAAAAASUVORK5CYII=','base64');
 let photoView;
 let photoAttempts=0, movement, livePresence, fakeDuplicateDraw=false, fakeOldRoomHundred=false, fakeInsufficientExchange=false, movementAttempts=0, movementError=null;
@@ -177,7 +179,7 @@ process.env.FISH_ROOM_PORT = String(端口);
 const ctx = {
   webServer: {
     get port() { return 端口 },
-    register: (r) => { 路由表.set(r.path, r.handler); return () => 路由表.delete(r.path) },
+    register: (r) => { 路由表.set(r.path, r.handler); 注册原样.set(r.path, r); return () => { 路由表.delete(r.path); 注册原样.delete(r.path) } },
   },
   agents: 代理,
   llm: { listProviders: () => [{ id: 'gpt', name: 'GPT' }], listModels: async () => [{ id: 'gpt-image-2', name: 'GPT Image 2' }],
@@ -972,6 +974,22 @@ const newDays=await 客户端.days();
 const newMemories=await 客户端.memories();
 报('换绑定后天数和记忆一起改用新会话', switchReply.ok&&oldDays.days>0&&oldSession.sessionId===会话id&&newDays.days>0&&newMemories.total===0);
 报('换绑的事件立即同步给鱼鱼窝', await 等到(()=>收到事件.some(e=>e.type==='bridge.notice'&&e.data.code==='BINDING_CHANGED')));
+
+/* ── DSH 0.3：插件路由必须自己声明 auth（issue #5）──────────────────
+ * 0.3 的 webServer.register 默认 auth:'required'：不声明，房间带着自己的 Bearer 令牌来
+ * 也会在进 handler 之前被 DSH 的会话认证挡掉，只回一句 unauthorized。
+ * 这里锁住声明：桥接那批给 anonymous（认证在我们自己手里），管理那批不给。
+ */
+{
+  const 桥们 = [...注册原样.entries()].filter(([p]) => p.startsWith('/fish-room/v1'))
+  const 管理们 = [...注册原样.entries()].filter(([p]) => p.startsWith('/dsh-fish-home'))
+  报('桥接路由都声明了 auth:anonymous（DSH 0.3 不声明就一律 401）',
+    桥们.length >= 10 && 桥们.every(([, r]) => r.auth === 'anonymous'),
+    桥们.length + ' 条，没声明的：' + 桥们.filter(([, r]) => r.auth !== 'anonymous').map(([p]) => p).join(' '))
+  报('管理路由不给 anonymous（仍归 DSH 的会话认证）',
+    管理们.length >= 1 && 管理们.every(([, r]) => r.auth === undefined),
+    管理们.length + ' 条')
+}
 
 /* ── 收尾 ─────────────────────────────────────────────── */
 

@@ -1,3 +1,12 @@
+## 0.1.9 — 2026-12-29
+
+- 🐞 **没有 xdg-open 的机器（Android 的 proot 等）点开房间会直接报 ENOENT。** 开房间窗口原来在非 Windows 上只会调
+  `xdg-open`（macOS 用 `/usr/bin/open`），找不到程序就把整个开窗判失败。现在按顺序试 `xdg-open` → `termux-open` →
+  `am start -a android.intent.action.VIEW -d <地址>`，都不行就把地址报出来（手动打开照样能用）。
+- ✅ 在 DSH 0.4.0-rc.1 上实测 0.1.8：插件正常激活；`/fish-room/v1/*` 带 Bearer 令牌 200、不带 401（插件自己校验），
+  `/dsh-fish-home/*` 无登录 401、带登录 200 —— **DSH 0.4 上不用改别的地方**。
+- 🧪 新增 `tests/开窗命令.test.mjs` 3 条。
+
 ## 0.1.8 — 2026-12-13
 
 - 修复 DSH 0.3 之后房间连不上 DSH：桥接路由现在显式声明 `auth: 'anonymous'`，认证仍留在插件里（每个 handler 照样校验 Bearer 令牌）。管理路由 `/dsh-fish-home/*` 保持默认，不对外开放。
